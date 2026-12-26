@@ -6,6 +6,14 @@ Built for **DoraHacks — Stellar Hacks: Full Orbit**.
 
 OrbitGate solves the custody and metering problem for autonomous AI agents paying for [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) tools. Instead of giving an AI agent a funded treasury secret key or managing brittle prepaid API accounts, a human **Principal** uses Stellar's live **Native XLM Stellar Asset Contract (SEP-41)** to grant an AI **Agent** a strict, ledger-expiring on-chain spending allowance (`approve`) with an instant on-chain kill-switch (`revoke`). When the agent invokes a metered MCP tool, OrbitGate issues an **HTTP `402 Payment Required`** `x402` challenge bound to the exact tool call's SHA-256 digest; the agent pays via Soroban `transfer_from` (~5-second finality, sub-cent fees), and the gateway independently verifies both the Soroban invocation and emitted SEP-41 `transfer` contract event live against Soroban RPC before returning the tool output.
 
+> **Status:** working end-to-end on **Stellar Testnet** (not mainnet). 4 real Soroban transactions are committed in [`docs/TESTNET_PROOF.json`](docs/TESTNET_PROOF.json) and can be re-verified with one read-only command (`npm run verify:proof`, no keys needed). See [What's real vs. mocked](#whats-real-vs-mocked--known-limitations) for honest limitations.
+
+## Who it's for
+
+- **AI agent developers** who want to let an autonomous agent pay for tools with a hard, per-call and total budget — without ever handing the agent a funded treasury secret key.
+- **MCP tool vendors** who want metered, pay-per-call pricing settled on Stellar in ~5 seconds for fractions of a cent, instead of API keys, prepaid credits and monthly invoices.
+- **Principals (humans or orgs) running agents** who need an on-chain spending cap that expires automatically and an instant on-chain kill switch (`approve(..., 0, ...)`) they control independently of the agent.
+
 ---
 
 ## Architecture
@@ -88,24 +96,53 @@ OrbitGate ships a zero-dependency web dashboard (`GET /dashboard`) displaying li
 
 ---
 
-## Quickstart
+## How to run
 
-Requires **Node.js >= 20**.
+### Prerequisites
+- **Node.js >= 20** and npm (uses built-in `fetch`).
+- Outbound HTTPS to `soroban-testnet.stellar.org`, `friendbot.stellar.org` and (for the verify fallback) `horizon-testnet.stellar.org`.
+- **No wallet, no secret keys and no `.env` file are required.** The live demo generates throwaway testnet keypairs in memory and funds them from Friendbot; verify-only mode is entirely read-only.
 
+### Setup
 ```bash
-# 1. Install dependencies
+git clone https://github.com/maudie0308/stellar-x402-mcp.git
+cd stellar-x402-mcp
 npm install
-
-# 2. Typecheck, build, and run the full unit + mock-RPC integration test suite
-npm run typecheck && npm run build && npm test
-
-# 3. Execute a fresh live end-to-end Stellar Testnet proof (Friendbot -> approve -> 2x paid MCP calls -> replay 409 -> revoke)
-npm run demo:testnet
-
-# 4. Launch the OrbitGate MCP Gateway & Interactive Verification Dashboard
-npm start
-# Open http://127.0.0.1:4020/dashboard
+npm run typecheck && npm run build && npm test   # unit + mocked-RPC integration tests (offline)
 ```
+
+### The single command that starts the demo
+```bash
+npm run demo:testnet
+```
+This runs the full live flow on Stellar Testnet in ~30-60 s: Friendbot-fund 3 ephemeral accounts → Principal `approve` 0.2 XLM → agent calls 2 metered MCP tools (`402` → `transfer_from` → gateway verifies on Soroban RPC → `200`) → replayed tx hash rejected with `409` → Principal `revoke` → next agent call fails closed. It prints every tx hash with a stellar.expert link and **overwrites** `docs/TESTNET_PROOF.json` with the new run (`git checkout docs/TESTNET_PROOF.json` restores the committed proof).
+
+### Verify the committed testnet proof without spending anything
+```bash
+npm run verify:proof
+```
+Read-only: re-fetches the 4 committed transactions from Soroban RPC and re-runs the gateway's own XDR decoder (contract ID, method, `from`/`spender`/`to`, amount, SEP-41 `transfer` event). If a hash has aged out of Soroban RPC's short retention window, it falls back to Horizon testnet and checks status + ledger. Alternatively, just click the stellar.expert links in the table above.
+
+### Run the gateway + dashboard
+```bash
+npm start
+# Dashboard: http://127.0.0.1:4020/dashboard   MCP endpoint: POST http://127.0.0.1:4020/mcp   Health: GET /health
+```
+
+### Environment variables (all optional, no secrets)
+
+None are required; defaults target Stellar Testnet. `.env` is **not** auto-loaded — export variables in your shell (e.g. `ORBITGATE_PORT=5000 npm start`) or `set -a; source .env; set +a`. See [`.env.example`](.env.example).
+
+| Variable | Default | Used by | Purpose |
+| --- | --- | --- | --- |
+| `STELLAR_RPC_URL` | `https://soroban-testnet.stellar.org` | `start`, `demo:testnet`, `verify:proof` | Soroban RPC endpoint for submitting/verifying transactions |
+| `STELLAR_HORIZON_URL` | `https://horizon-testnet.stellar.org` | `verify:proof` | Fallback history lookup when a tx is outside Soroban RPC retention |
+| `ORBITGATE_HOST` | `127.0.0.1` | `start` | Gateway bind host |
+| `ORBITGATE_PORT` | `4020` | `start` | Gateway port |
+| `ORBITGATE_MERCHANT_ADDRESS` | *(empty → random ephemeral `G...` generated at startup)* | `start` | **Public** `G...` address that receives payments (`payTo`). Never a secret key. |
+| `ORBITGATE_CHALLENGE_TTL_MS` | `300000` | `start` | Lifetime of an x402 payment challenge |
+
+The network passphrase (`Test SDF Network ; September 2015`) and Friendbot URL are fixed testnet constants in [`src/stellar/config.ts`](src/stellar/config.ts).
 
 ### Example `x402` HTTP Exchange
 
@@ -121,6 +158,29 @@ npm start
    X-Payment: {"txHash":"<64-hex>","challengeId":"og_...","payer":"G...","spender":"G..."}
    ```
 3. **Gateway verifies tx live on Soroban RPC** and returns `200 OK` with `X-Payment-Response` and MCP `structuredContent`.
+
+---
+
+## What's real vs. mocked / Known limitations
+
+**Real (live on Stellar Testnet):**
+- `approve`, `transfer_from`, `allowance`, `balance` and `revoke` are real Soroban invocations of the **native XLM Stellar Asset Contract** (SEP-41), signed and submitted by `src/stellar/sorobanAllowance.ts` via `@stellar/stellar-sdk`.
+- When run via `npm start` or `npm run demo:testnet`, the gateway verifies every payment by calling Soroban RPC `getTransaction` and decoding the envelope + contract events (`src/stellar/txVerification.ts`). Nothing is stubbed in that path.
+- The 3 MCP tools are real, deterministic, local TypeScript utilities (no LLM or third-party API behind them); prices are illustrative.
+
+**Mocked (tests only):**
+- `npm test` is fully offline: `test/gateway.test.ts` and `test/agentClient.test.ts` inject an in-memory mock `PaymentVerifier`/mock network, and `test/txVerification.test.ts` feeds hand-built XDR envelopes/events into the real verifier. Live-chain behaviour is exercised only by `demo:testnet` and `verify:proof`.
+
+**Known limitations / unfinished:**
+- **Testnet only.** No mainnet deployment; network passphrase is hard-coded to testnet. Testnet resets would erase the proof transactions.
+- **No custom Soroban contract.** Budgets and the kill switch use the standard native XLM SAC (`approve`/`transfer_from`); no bespoke contract is deployed, so there are no per-tool or per-vendor rules beyond a single allowance amount + expiry ledger.
+- **Ephemeral accounts.** The demo uses Friendbot-funded throwaway keys; there is no wallet (Freighter/passkey) integration for a real Principal yet. `npm start` without `ORBITGATE_MERCHANT_ADDRESS` uses a random `payTo` address.
+- **In-memory state.** Challenges, receipts and the redeemed-tx-hash replay set live in process memory: they are lost on restart and are not shared across gateway instances.
+- **Loose payment-to-challenge binding.** The on-chain tx does not embed the `challengeId`; the gateway accepts any not-yet-redeemed `transfer_from` to its `payTo` from the declared payer/spender for at least the price, and does not check that the tx ledger is newer than the challenge. Single-use tx hashes prevent double redemption.
+- **Event corroboration is best-effort.** If the RPC response contains SEP-41 `transfer` events they must match; if none can be decoded, verification falls back to invocation-args-only (`verifiedVia: "soroban-rpc-invocation"`).
+- **Minimal MCP transport.** MCP JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) over plain HTTP POST with a custom x402 scheme (`stellar-soroban-sep41`); no stdio or SSE transport and no x402 facilitator interop. Off-the-shelf MCP hosts need a small bridge; `src/agent/x402AgentClient.ts` is the reference client.
+- **RPC retention.** Soroban RPC keeps only recent history (~days), so the dashboard's live verifier will report old hashes as not found; `npm run verify:proof` falls back to Horizon, and stellar.expert links stay valid.
+- **Not audited.** Hackathon code; do not use with real funds.
 
 ---
 
@@ -147,13 +207,15 @@ stellar-x402-mcp/
 │   ├── index.ts                  # Library exports
 │   └── cli.ts                    # Gateway server entrypoint
 ├── scripts/
-│   └── run-live-testnet-demo.ts  # Ephemeral-key Live Stellar Testnet E2E proof runner
+│   ├── run-live-testnet-demo.ts  # Ephemeral-key Live Stellar Testnet E2E proof runner
+│   └── verify-testnet-proof.ts   # Read-only re-verification of docs/TESTNET_PROOF.json (no keys)
 ├── web/
 │   └── index.html                # Zero-dependency OrbitGate Verification Dashboard
 ├── docs/
 │   ├── architecture.svg          # Architecture & protocol flow diagram
 │   ├── TESTNET_PROOF.json        # Verifiable Stellar Testnet proof output
 │   └── screenshots/              # Captured dashboard screenshots
+├── AGENTS.md                     # Run/verify steps for AI judges & coding agents
 └── test/
     ├── tools.test.ts             # Deterministic MCP tool unit tests
     ├── txVerification.test.ts    # Soroban XDR & SEP-41 event verification tests (spoofing, underpay, CAP-67)
