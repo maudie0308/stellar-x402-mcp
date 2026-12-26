@@ -1,0 +1,137 @@
+{
+  "project": "OrbitGate (stellar-x402-mcp)",
+  "generatedAt": "2026-12-26T14:01:38.152Z",
+  "network": "stellar:testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "nativeXlmSacContractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "nativeXlmSacExplorerUrl": "https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "accounts": {
+    "principal": {
+      "publicKey": "GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/account/GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "role": "Human wallet principal granting & revoking SEP-41 delegated budget"
+    },
+    "agent": {
+      "publicKey": "GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/account/GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "role": "Autonomous AI agent spender executing transfer_from (zero principal custody)"
+    },
+    "merchant": {
+      "publicKey": "GALPAUZULADNCTKO6BZRO2Z37D6SNQJ6TX76A53MNAAQ4DWTIMTTUKC3",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/account/GALPAUZULADNCTKO6BZRO2Z37D6SNQJ6TX76A53MNAAQ4DWTIMTTUKC3",
+      "role": "OrbitGate x402 MCP gateway merchant recipient"
+    }
+  },
+  "transactions": [
+    {
+      "step": "Tx 1",
+      "label": "Principal SEP-41 approve() delegated allowance",
+      "operation": "approve",
+      "txHash": "7e838090abafd904928f47e5d53ea763c48e4a6db89e839e1a207876d50e07c5",
+      "ledger": 6454004,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7e838090abafd904928f47e5d53ea763c48e4a6db89e839e1a207876d50e07c5",
+      "from": "GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "spender": "GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "amountStroops": "2000000",
+      "amountXlm": "0.2000000",
+      "expirationLedger": 6459002
+    },
+    {
+      "step": "Tx 2",
+      "label": "Agent SEP-41 transfer_from() for MCP json_schema_audit",
+      "operation": "transfer_from",
+      "txHash": "9e4032432567cbddf3f119780f6bf90bade185d2889984dd842bcc74e7f38450",
+      "ledger": 6454005,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9e4032432567cbddf3f119780f6bf90bade185d2889984dd842bcc74e7f38450",
+      "from": "GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "spender": "GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "to": "GALPAUZULADNCTKO6BZRO2Z37D6SNQJ6TX76A53MNAAQ4DWTIMTTUKC3",
+      "amountStroops": "500000",
+      "amountXlm": "0.0500000",
+      "toolName": "json_schema_audit",
+      "challengeId": "og_92246b7e9bb43d297b076d30",
+      "verifiedByGateway": true
+    },
+    {
+      "step": "Tx 3",
+      "label": "Agent SEP-41 transfer_from() for MCP csv_reconcile_diff",
+      "operation": "transfer_from",
+      "txHash": "63eb106815b4f586fa095452cda491746ce71608867d65d5d3e8d91eb26cf514",
+      "ledger": 6454006,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/63eb106815b4f586fa095452cda491746ce71608867d65d5d3e8d91eb26cf514",
+      "from": "GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "spender": "GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "to": "GALPAUZULADNCTKO6BZRO2Z37D6SNQJ6TX76A53MNAAQ4DWTIMTTUKC3",
+      "amountStroops": "750000",
+      "amountXlm": "0.0750000",
+      "toolName": "csv_reconcile_diff",
+      "challengeId": "og_c00d2e3a39b359f12a27d5e7",
+      "verifiedByGateway": true
+    },
+    {
+      "step": "Tx 4",
+      "label": "Principal SEP-41 revoke() kill-switch (allowance -> 0)",
+      "operation": "revoke",
+      "txHash": "a706c4074879d448cad45ed4516c37d4fe066875c5d601e939511216d6b6a9d0",
+      "ledger": 6454007,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a706c4074879d448cad45ed4516c37d4fe066875c5d601e939511216d6b6a9d0",
+      "from": "GBNP72IEJ54XY6DHTGUC7BT3L5P5V3KLUJ3ZUPOMKZDNJ2N2IF2ILML6",
+      "spender": "GCCTD5NUX3MODA2IT6DXCJOIKGZF5ZKJNFY2XZLY726VGO3EUDCRYRGL",
+      "amountStroops": "0",
+      "amountXlm": "0.0000000",
+      "expirationLedger": 6454106
+    }
+  ],
+  "securityChecks": {
+    "unpaidReturns402": {
+      "passed": true,
+      "httpStatus": 402,
+      "challengeId": "og_80bdbe40e97d892d392c6da6"
+    },
+    "replayProtection": {
+      "passed": true,
+      "replayedTxHash": "9e4032432567cbddf3f119780f6bf90bade185d2889984dd842bcc74e7f38450",
+      "httpStatus": 409,
+      "errorCode": "TX_REPLAY_DETECTED"
+    },
+    "revocationFailClosed": {
+      "passed": true,
+      "revokeTxHash": "a706c4074879d448cad45ed4516c37d4fe066875c5d601e939511216d6b6a9d0",
+      "remainingAllowanceStroops": "0",
+      "blockedReason": "ALLOWANCE_REVOKED_OR_ZERO"
+    }
+  },
+  "toolOutputs": [
+    {
+      "toolName": "json_schema_audit",
+      "txHash": "9e4032432567cbddf3f119780f6bf90bade185d2889984dd842bcc74e7f38450",
+      "outputSummary": {
+        "valid": true,
+        "errorCount": 0,
+        "checkedPaths": 4
+      }
+    },
+    {
+      "toolName": "csv_reconcile_diff",
+      "txHash": "63eb106815b4f586fa095452cda491746ce71608867d65d5d3e8d91eb26cf514",
+      "outputSummary": {
+        "summary": {
+          "baselineRows": 3,
+          "candidateRows": 3,
+          "added": 1,
+          "removed": 1,
+          "modified": 1,
+          "unchanged": 1
+        },
+        "numericDrift": {
+          "amount_xlm": {
+            "baselineSum": 24.75,
+            "candidateSum": 25,
+            "delta": 0.25
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "stellar-x402-mcp",
+  "version": "1.0.0",
+  "description": "OrbitGate: Soroban SEP-41 Delegated Agent Allowances + HTTP x402 Metered MCP Server on Stellar Testnet",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "orbitgate": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "tsx src/cli.ts",
+    "demo:testnet": "tsx scripts/run-live-testnet-demo.ts"
+  },
+  "keywords": [
+    "stellar",
+    "soroban",
+    "sep-41",
+    "x402",
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "micropayments",
+    "xlm"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
