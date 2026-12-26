@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { Keypair } from "@stellar/stellar-sdk";
 import {
   DEFAULT_TESTNET_RPC_URL,

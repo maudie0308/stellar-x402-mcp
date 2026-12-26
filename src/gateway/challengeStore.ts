@@ -40,6 +40,19 @@ export function computeToolDigest(
   return createHash("sha256").update(canonical).digest("hex");
 }
 
+export class ChallengeConflictError extends Error {
+  public readonly code: "TX_REPLAY_DETECTED" | "CHALLENGE_ALREADY_CONSUMED";
+
+  constructor(
+    code: "TX_REPLAY_DETECTED" | "CHALLENGE_ALREADY_CONSUMED",
+    message: string
+  ) {
+    super(message);
+    this.name = "ChallengeConflictError";
+    this.code = code;
+  }
+}
+
 export class ChallengeStore {
   private readonly challenges = new Map<string, StoredChallenge>();
   private readonly consumedTxHashes = new Map<string, GatewayReceipt>();
@@ -108,10 +121,16 @@ export class ChallengeStore {
     }
     const normalizedHash = proof.txHash.toLowerCase();
     if (this.consumedTxHashes.has(normalizedHash)) {
-      throw new Error(`Transaction ${proof.txHash} already consumed.`);
+      throw new ChallengeConflictError(
+        "TX_REPLAY_DETECTED",
+        `Replay rejected: transaction ${proof.txHash} has already been redeemed.`
+      );
     }
     if (stored.consumedByTxHash) {
-      throw new Error(`Challenge ${challengeId} already consumed.`);
+      throw new ChallengeConflictError(
+        "CHALLENGE_ALREADY_CONSUMED",
+        `Challenge "${challengeId}" was already settled by another transaction.`
+      );
     }
 
     stored.consumedByTxHash = normalizedHash;

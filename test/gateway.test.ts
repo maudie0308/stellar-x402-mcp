@@ -292,4 +292,85 @@ describe("OrbitGate HTTP x402 + MCP Gateway Server", () => {
     expect(expiredRes.status).toBe(410);
     expect((await expiredRes.json()).error.data.code).toBe("CHALLENGE_EXPIRED");
   });
+
+  it("returns 409 (not 500) on concurrent duplicate txHash race during async RPC verification", async () => {
+    running = await startOrbitGateServer({
+      payTo: merchant,
+      verifier: {
+        async verifyTransferFromTransaction(txHash, expectation) {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          return {
+            valid: true,
+            proof: {
+              txHash,
+              ledger: 6_500_300,
+              contractId: expectation.assetContractId,
+              method: "transfer_from",
+              spender: agent,
+              from: principal,
+              to: merchant,
+              amountStroops: expectation.minAmountStroops.toString(),
+              explorerUrl: stellarExpertTxUrl(txHash),
+              verifiedVia: "soroban-rpc-event+invocation",
+            },
+          };
+        },
+      },
+    });
+
+    const reqBody = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "markdown_table_extract",
+        arguments: { markdown: "| x |\n| --- |\n| 1 |" },
+      },
+    };
+    const [c1, c2] = await Promise.all([
+      fetch(`${running.url}/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      }).then((r) => r.json()),
+      fetch(`${running.url}/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      }).then((r) => r.json()),
+    ]);
+
+    const raceTxHash = "7".repeat(64);
+    const [r1, r2] = await Promise.all([
+      fetch(`${running.url}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Payment": JSON.stringify({
+            txHash: raceTxHash,
+            challengeId: c1.x402.challengeId,
+            payer: principal,
+            spender: agent,
+          }),
+        },
+        body: JSON.stringify(reqBody),
+      }),
+      fetch(`${running.url}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Payment": JSON.stringify({
+            txHash: raceTxHash,
+            challengeId: c2.x402.challengeId,
+            payer: principal,
+            spender: agent,
+          }),
+        },
+        body: JSON.stringify(reqBody),
+      }),
+    ]);
+
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+  });
 });

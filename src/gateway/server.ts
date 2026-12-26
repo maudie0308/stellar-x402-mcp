@@ -17,7 +17,12 @@ import type {
   McpJsonRpcRequest,
   X402PaymentHeader,
 } from "../types.js";
-import { ChallengeStore, computeToolDigest } from "./challengeStore.js";
+import {
+  ChallengeConflictError,
+  ChallengeStore,
+  type GatewayReceipt,
+  computeToolDigest,
+} from "./challengeStore.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "../..");
@@ -531,11 +536,31 @@ export function createOrbitGateApp(options: OrbitGateServerOptions): {
             return;
           }
 
-          const receipt = challengeStore.consume(
-            payment.challengeId,
-            verification.proof,
-            nowFn()
-          );
+          let receipt: GatewayReceipt;
+          try {
+            receipt = challengeStore.consume(
+              payment.challengeId,
+              verification.proof,
+              nowFn()
+            );
+          } catch (err) {
+            if (err instanceof ChallengeConflictError) {
+              sendJson(res, 409, {
+                jsonrpc: "2.0",
+                id: rpcReq.id ?? null,
+                error: {
+                  code: 409,
+                  message: err.message,
+                  data: {
+                    code: err.code,
+                    txHash: payment.txHash,
+                  },
+                },
+              });
+              return;
+            }
+            throw err;
+          }
 
           let toolOutput: unknown;
           try {
